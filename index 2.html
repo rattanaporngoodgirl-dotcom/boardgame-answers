@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>เฉลยบอร์ดเกม (21 ข้อ) — มีคำถามและปุ่มเฉลย</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;max-width:900px;margin:28px auto;padding:0 16px;color:#111;line-height:1.6}
+    h1{margin:0 0 8px}
+    .muted{color:#666;font-size:14px;margin-bottom:12px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:8px;margin:12px 0 18px}
+    button{padding:10px;border:1px solid #ddd;border-radius:10px;background:white;cursor:pointer;font-size:16px}
+    button.active{border-color:#2b7cff;background:#eef6ff}
+    .card{border:1px solid #eee;border-radius:12px;padding:16px;background:#fafafa}
+    .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    input[type="number"]{width:96px;padding:8px;border-radius:8px;border:1px solid #ccc}
+    .question{font-weight:600;font-size:18px;margin-top:6px}
+    .answer{white-space:pre-wrap;font-size:18px;margin-top:10px;color:#0b6}
+    .hint{font-size:14px;color:#444;margin-top:6px}
+    .small{font-size:13px;color:#666}
+  </style>
+</head>
+<body>
+  <h1>เฉลยบอร์ดเกม (21 ข้อ)</h1>
+  <div class="muted">กดเลือกหมายเลขข้อด้านล่างเพื่อดูคำถาม — ต้องกดปุ่ม <strong>แสดงเฉลย</strong> ถึงจะเห็นคำตอบ</div>
+
+  <div class="row">
+    <label for="jump" class="small">ไปข้อ:</label>
+    <input id="jump" type="number" min="1" max="21" placeholder="1–21" />
+    <button onclick="jumpTo()">เปิด</button>
+    <button onclick="copyPageLink()">คัดลอกลิงก์หน้านี้</button>
+  </div>
+
+  <div id="buttons" class="grid"></div>
+
+  <div class="card" id="panel">
+    <div class="small muted">กำลังแสดง: ข้อ <span id="currentNo">–</span></div>
+
+    <div id="qBox">
+      <div id="question" class="question">ยังไม่ได้เลือกคำถาม</div>
+      <div id="hint" class="hint">กด "แสดงเฉลย" จะปรากฏเฉลย</div>
+    </div>
+
+    <div class="row" id="controls" style="margin-top:12px;align-items:center;">
+      <button id="revealBtn" onclick="revealAnswer()" disabled>แสดงเฉลย</button>
+      <button id="hideBtn" onclick="hideAnswer()" style="display:none">ซ่อนเฉลย</button>
+      <button id="copyReveal" onclick="copyLinkWithReveal()" style="margin-left:auto" disabled>คัดลอกลิงก์ (เปิดพร้อมโชว์)</button>
+    </div>
+
+    <div id="answerArea" class="answer" style="display:none"></div>
+  </div>
+
+  <script>
+    const QUESTIONS = [
+      null,
+      "[(q→r)→~s] — ให้ประเมินความจริงของนิพจน์นี้ (T/F) ถ้าจงใจข้อ 1",
+      "(q∧s)↔r — ให้ประเมินความจริงของนิพจน์นี้ (T/F)",
+      "(p∨q)→t — ประเมิน (T/F)",
+      "~(q∨s) — ประเมิน (T/F)",
+      "~t↔r — ประเมิน (T/F)",
+      "r∧(~s→t) — ประเมิน (T/F)",
+      "~r∨p — ประเมิน (T/F)",
+      "~(t∨q) — ประเมิน (T/F)",
+      "(p→t)∨s — ประเมิน (T/F)",
+      "q↔~p — ประเมิน (T/F)",
+      "~q→~t — ประเมิน (T/F)",
+      "(p∧~q)→r — ประเมิน (T/F)",
+      "~(s↔p) — ประเมิน (T/F)",
+      "(p∨r)∨t — ประเมิน (T/F)",
+      "~r∧~t — ประเมิน (T/F)",
+      "t∨(s→p) — ประเมิน (T/F)",
+      "~(p∧~q) — ประเมิน (T/F)",
+      "~(s→t) — ประเมิน (T/F)",
+      "(r∨t)∨p — ประเมิน (T/F)",
+      "~s↔~r — ประเมิน (T/F)",
+      "~(~r∧~p) — ประเมิน (T/F)"
+    ];
+
+    const ANSWERS = [
+      null,
+      "T",
+      "F",
+      "T",
+      "T",
+      "F",
+      "T",
+      "T",
+      "F",
+      "T",
+      "T",
+      "F",
+      "T",
+      "T",
+      "T",
+      "F",
+      "T",
+      "F",
+      "F",
+      "T",
+      "F",
+      "T"
+    ];
+
+    const TOTAL = 21;
+    const btnWrap = document.getElementById('buttons');
+    const questionEl = document.getElementById('question');
+    const currentNoEl = document.getElementById('currentNo');
+    const revealBtn = document.getElementById('revealBtn');
+    const answerArea = document.getElementById('answerArea');
+    const copyRevealBtn = document.getElementById('copyReveal');
+    const hideBtn = document.getElementById('hideBtn');
+
+    for (let i = 1; i <= TOTAL; i++) {
+      const b = document.createElement('button');
+      b.textContent = i;
+      b.addEventListener('click', () => selectQuestion(i, true));
+      btnWrap.appendChild(b);
+    }
+
+    function validNo(n){ return Number.isInteger(n) && n>=1 && n<=TOTAL; }
+
+    let current = null;
+    let revealed = false;
+
+    function selectQuestion(no, pushState=false){
+      if(!validNo(no)) return;
+      current = no;
+      revealed = false;
+      [...btnWrap.children].forEach((el, idx)=>{
+        el.classList.toggle('active', idx+1 === no);
+      });
+      questionEl.textContent = QUESTIONS[no] ?? "ไม่มีคำถามสำหรับข้อนี้";
+      currentNoEl.textContent = no;
+      answerArea.style.display = 'none';
+      answerArea.textContent = '';
+      revealBtn.disabled = false;
+      copyRevealBtn.disabled = false;
+      hideBtn.style.display = 'none';
+      if(pushState){
+        const url = new URL(window.location);
+        url.searchParams.set('q', no);
+        history.pushState({q:no, reveal:0}, "", url);
+      }
+    }
+
+    function revealAnswer(pushState=true){
+      if (!current) return;
+      revealed = true;
+      answerArea.style.display = 'block';
+      answerArea.textContent = "เฉลย: " + (ANSWERS[current] ?? "ไม่มีเฉลย");
+      revealBtn.disabled = true;
+      hideBtn.style.display = 'inline-block';
+      if (pushState) {
+        const url = new URL(window.location);
+        url.searchParams.set('q', current);
+        url.searchParams.set('reveal', '1');
+        history.pushState({q:current, reveal:1}, "", url);
+      }
+    }
+
+    function hideAnswer(pushState=true){
+      if (!current) return;
+      revealed = false;
+      answerArea.style.display = 'none';
+      answerArea.textContent = '';
+      revealBtn.disabled = false;
+      hideBtn.style.display = 'none';
+      if (pushState) {
+        const url = new URL(window.location);
+        url.searchParams.set('q', current);
+        url.searchParams.delete('reveal');
+        history.pushState({q:current, reveal:0}, "", url);
+      }
+    }
+
+    function jumpTo(){
+      const v = parseInt(document.getElementById('jump').value,10);
+      if(validNo(v)) selectQuestion(v, true);
+      else alert("กรุณากรอกตัวเลข 1–21");
+    }
+
+    function copyPageLink(){
+      navigator.clipboard.writeText(window.location.href).then(()=> alert("คัดลอกลิงก์หน้าเว็บแล้ว"));
+    }
+
+    function copyLinkWithReveal(){
+      if (!current) return alert("เลือกข้อก่อน");
+      const u = new URL(window.location);
+      u.searchParams.set('q', current);
+      u.searchParams.set('reveal', '1');
+      navigator.clipboard.writeText(u.toString()).then(()=> alert("คัดลอกลิงก์ที่เปิดพร้อมโชว์เฉลยแล้ว"));
+    }
+
+    (function initFromURL(){
+      const params = new URLSearchParams(window.location.search);
+      const q = parseInt(params.get('q'), 10);
+      const rev = params.get('reveal');
+      if (validNo(q)) {
+        selectQuestion(q, false);
+        if (rev === '1') revealAnswer(false);
+      }
+    })();
+
+    window.addEventListener('popstate', (e)=>{
+      const q = e.state?.q;
+      const rev = e.state?.reveal;
+      if (validNo(q)) {
+        selectQuestion(q, false);
+        if (rev === 1 || rev === '1') revealAnswer(false);
+      } else {
+        current = null;
+        revealed = false;
+        questionEl.textContent = "ยังไม่ได้เลือกคำถาม";
+        currentNoEl.textContent = "–";
+        answerArea.style.display = 'none';
+        revealBtn.disabled = true;
+        copyRevealBtn.disabled = true;
+      }
+    });
+  </script>
+</body>
+</html>
